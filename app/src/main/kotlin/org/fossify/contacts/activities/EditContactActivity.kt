@@ -66,7 +66,6 @@ import org.fossify.commons.helpers.ContactsHelper
 import org.fossify.commons.helpers.DEFAULT_ADDRESS_TYPE
 import org.fossify.commons.helpers.DEFAULT_EMAIL_TYPE
 import org.fossify.commons.helpers.DEFAULT_EVENT_TYPE
-import org.fossify.commons.helpers.DEFAULT_IM_TYPE
 import org.fossify.commons.helpers.DEFAULT_PHONE_NUMBER_TYPE
 import org.fossify.commons.helpers.IS_PRIVATE
 import org.fossify.commons.helpers.PERMISSION_READ_CONTACTS
@@ -949,7 +948,7 @@ class EditContactActivity : ContactActivity() {
         if (contact!!.IMs.isEmpty()) {
             val IMHolder = ItemEditImBinding.bind(binding.contactImsHolder.getChildAt(0))
             IMHolder.contactImType.apply {
-                setupIMTypePicker(this, DEFAULT_IM_TYPE, "")
+                setupIMTypePicker(this, Im.PROTOCOL_CUSTOM, "Telegram")
             }
         }
 
@@ -1123,27 +1122,10 @@ class EditContactActivity : ContactActivity() {
     }
 
     private fun showIMTypePicker(imTypeField: TextView) {
-        val items = arrayListOf(
-            RadioItem(Im.PROTOCOL_AIM, getString(R.string.aim)),
-            RadioItem(Im.PROTOCOL_MSN, getString(R.string.windows_live)),
-            RadioItem(Im.PROTOCOL_YAHOO, getString(R.string.yahoo)),
-            RadioItem(Im.PROTOCOL_SKYPE, getString(R.string.skype)),
-            RadioItem(Im.PROTOCOL_QQ, getString(R.string.qq)),
-            RadioItem(Im.PROTOCOL_GOOGLE_TALK, getString(R.string.hangouts)),
-            RadioItem(Im.PROTOCOL_ICQ, getString(R.string.icq)),
-            RadioItem(Im.PROTOCOL_JABBER, getString(R.string.jabber)),
-            RadioItem(Im.PROTOCOL_CUSTOM, getString(org.fossify.commons.R.string.custom))
-        )
-
-        val currentIMTypeId = getIMTypeId(imTypeField.value)
-        RadioGroupDialog(this, items, currentIMTypeId) {
-            if (it as Int == Im.PROTOCOL_CUSTOM) {
-                CustomLabelDialog(this) {
-                    imTypeField.text = it
-                }
-            } else {
-                imTypeField.text = getIMTypeText(it, "")
-            }
+        val apps = arrayListOf("Telegram", "WhatsApp", "Signal")
+        val items = ArrayList(apps.mapIndexed { index, name -> RadioItem(index, name) })
+        RadioGroupDialog(this, items, apps.indexOf(imTypeField.value)) {
+            imTypeField.text = apps[it as Int]
         }
     }
 
@@ -1543,7 +1525,7 @@ class EditContactActivity : ContactActivity() {
     private fun addNewIMField() {
         val IMHolder = ItemEditImBinding.inflate(layoutInflater, binding.contactImsHolder, false)
         updateTextColors(IMHolder.root)
-        setupIMTypePicker(IMHolder.contactImType, DEFAULT_IM_TYPE, "")
+        setupIMTypePicker(IMHolder.contactImType, Im.PROTOCOL_CUSTOM, "Telegram")
         binding.contactImsHolder.addView(IMHolder.root)
         binding.contactImsHolder.onGlobalLayout {
             IMHolder.contactIm.requestFocus()

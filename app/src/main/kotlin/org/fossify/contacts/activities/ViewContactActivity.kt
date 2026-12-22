@@ -300,6 +300,90 @@ class ViewContactActivity : ContactActivity() {
             params.marginEnd = dp(3)
             holder.addView(column, params)
         }
+        addIMButtons(added)
+    }
+
+    // Buttons for Telegram, WhatsApp and Signal saved under instant messaging
+    private fun addIMButtons(added: HashSet<String>) {
+        val holder = binding.contactActionsHolder
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val apps = mapOf(
+            "telegram" to listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram"),
+            "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
+            "signal" to listOf("org.thoughtcrime.securesms")
+        )
+
+        // Read the rows on screen, which include entries from linked accounts
+        for (index in 0 until binding.contactImsHolder.childCount) {
+            val row = binding.contactImsHolder.getChildAt(index)
+            val name = row.findViewById<android.widget.TextView>(org.fossify.contacts.R.id.contact_im_type).text.toString()
+            val address = row.findViewById<android.widget.TextView>(org.fossify.contacts.R.id.contact_im).text.toString()
+            val key = name.lowercase()
+            val packages = apps[key] ?: continue
+            if (!added.add(key)) continue
+            val installed = packages.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+
+            val column = android.widget.LinearLayout(this)
+            column.tag = "social"
+            column.orientation = android.widget.LinearLayout.VERTICAL
+            column.gravity = android.view.Gravity.CENTER
+            column.setBackgroundResource(org.fossify.contacts.R.drawable.ios_card)
+            val icon = android.widget.ImageView(this)
+            icon.setImageDrawable(
+                if (installed != null) packageManager.getApplicationIcon(installed)
+                else binding.contactSendSms.drawable?.constantState?.newDrawable()
+            )
+            column.addView(icon, android.widget.LinearLayout.LayoutParams(dp(28), dp(28)))
+            val label = android.widget.TextView(this)
+            label.text = name
+            label.textSize = 11f
+            label.maxLines = 1
+            label.gravity = android.view.Gravity.CENTER
+            label.setTextColor(getProperTextColor())
+            column.addView(label)
+            column.setOnClickListener {
+                if (installed != null) openIMApp(key, installed, address)
+            }
+            val params = android.widget.LinearLayout.LayoutParams(dp(64), dp(60))
+            params.marginStart = dp(3)
+            params.marginEnd = dp(3)
+            holder.addView(column, params)
+        }
+
+        // Narrower buttons when there are many, so they all fit
+        val width = if (holder.childCount > 5) dp(52) else dp(64)
+        for (i in 0 until holder.childCount) {
+            val child = holder.getChildAt(i)
+            child.layoutParams = child.layoutParams.apply { this.width = width }
+        }
+    }
+
+    private fun openIMApp(app: String, packageName: String, value: String) {
+        val entry = value.trim()
+        val isNumber = entry.isNotEmpty() && entry.all { it.isDigit() || it in "+ -()" }
+        val saved = contact!!.phoneNumbers.sortedByDescending { it.isPrimary }.map { it.normalizedNumber }
+        val number = (if (isNumber) listOf(entry) else saved)
+            .map { n -> n.filter { it.isDigit() || it == '+' } }
+            .firstOrNull { it.startsWith("+") }
+        val username = entry.removePrefix("@")
+
+        val link = when {
+            app == "telegram" && !isNumber && username.isNotEmpty() -> "tg://resolve?domain=" + android.net.Uri.encode(username)
+            number == null -> null
+            app == "telegram" -> "tg://resolve?phone=" + number.removePrefix("+")
+            app == "whatsapp" -> "https://wa.me/" + number.removePrefix("+")
+            else -> "https://signal.me/#p/$number"
+        }
+
+        val chat = link?.let {
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(it)).setPackage(packageName)
+        }
+        try {
+            startActivity(chat ?: packageManager.getLaunchIntentForPackage(packageName))
+        } catch (e: Exception) {
+            packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
+        }
     }
 
     private fun addButtonLabels() {
@@ -393,6 +477,7 @@ class ViewContactActivity : ContactActivity() {
         setupRingtone()
         setupOrganization()
         updateTextColors(binding.contactScrollview)
+        addSocialButtons()
     }
 
     private fun launchEditContact(contact: Contact, editExactContact: Boolean) {

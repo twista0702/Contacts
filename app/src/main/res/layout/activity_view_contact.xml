@@ -182,16 +182,18 @@
 
             <ImageView
                 android:id="@+id/contact_ims_image"
-                android:layout_width="@dimen/contact_icons_size"
                 android:layout_height="@dimen/contact_icons_size"
                 android:layout_alignTop="@+id/contact_ims_holder"
-                android:layout_marginStart="@dimen/normal_margin"
                 android:contentDescription="@null"
                 android:paddingTop="@dimen/medium_margin"
-                android:paddingEnd="@dimen/small_margin"
                 android:paddingBottom="@dimen/small_margin"
                 android:src="@drawable/ic_im"
-                android:visibility="gone" />
+                android:visibility="gone"
+            android:layout_width="0dp"
+            android:layout_marginStart="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:alpha="0"/>
 
             <ImageView
                 android:id="@+id/contact_events_image"
@@ -344,7 +346,13 @@
                 android:layout_below="@+id/contact_addresses_holder"
                 android:layout_toEndOf="@+id/contact_name_image"
                 android:orientation="vertical"
-                android:visibility="gone" />
+                android:visibility="gone"
+            android:background="@drawable/ios_card"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="12dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"/>
 
             <LinearLayout
                 android:id="@+id/contact_events_holder"
