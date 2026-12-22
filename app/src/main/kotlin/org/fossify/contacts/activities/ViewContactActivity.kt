@@ -19,6 +19,7 @@ import com.bumptech.glide.request.RequestOptions
 import org.fossify.commons.dialogs.CallConfirmationDialog
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.dialogs.SelectAlarmSoundDialog
+import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.commons.models.PhoneNumber
@@ -194,6 +195,15 @@ class ViewContactActivity : ContactActivity() {
         }
 
         binding.contactScrollview.beVisible()
+        binding.contactScrollview.viewTreeObserver.addOnScrollChangedListener {
+            binding.contactAppbar.translationY = -binding.contactScrollview.scrollY.toFloat()
+        }
+        binding.contactPhoto.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        binding.contactPhoto.clipToOutline = true
         setupViewContact()
         binding.contactSendSms.beVisibleIf(contact!!.phoneNumbers.isNotEmpty())
         binding.contactStartCall.beVisibleIf(contact!!.phoneNumbers.isNotEmpty())
@@ -201,6 +211,7 @@ class ViewContactActivity : ContactActivity() {
 
         if (contact!!.photoUri.isEmpty() && contact!!.photo == null) {
             showPhotoPlaceholder(binding.contactPhoto)
+            showAnimatedAvatar()
             binding.contactPhotoBottomShadow.beGone()
         } else {
             updateContactPhoto(contact!!.photoUri, binding.contactPhoto, binding.contactPhotoBottomShadow, contact!!.photo)
@@ -241,8 +252,111 @@ class ViewContactActivity : ContactActivity() {
         binding.contactSendEmail.setOnLongClickListener { toast(org.fossify.commons.R.string.send_email); true; }
 
         updateTextColors(binding.contactScrollview)
+        addButtonLabels()
+        addSocialButtons()
+        tintFromPhoto()
         binding.contactToolbar.menu.findItem(R.id.open_with).isVisible = contact?.isPrivate() == false
     }
+
+    private fun showAnimatedAvatar() {
+        val avatar = getDrawable(org.fossify.contacts.R.drawable.ios_avatar) as android.graphics.drawable.AnimationDrawable
+        binding.contactPhoto.setImageDrawable(avatar)
+        avatar.setEnterFadeDuration(1200)
+        avatar.setExitFadeDuration(1200)
+        avatar.start()
+    }
+
+    private fun addSocialButtons() {
+        val holder = binding.contactActionsHolder
+        for (i in holder.childCount - 1 downTo 0) {
+            if (holder.getChildAt(i).tag == "social") holder.removeViewAt(i)
+        }
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val added = HashSet<String>()
+        for (i in 0 until binding.contactSourcesHolder.childCount) {
+            val row = binding.contactSourcesHolder.getChildAt(i)
+            val name = row.findViewById<android.widget.TextView>(org.fossify.contacts.R.id.contact_source).text.toString()
+            val source = row.findViewById<android.widget.ImageView>(org.fossify.contacts.R.id.contact_source_image)
+            if (name.lowercase() !in listOf("whatsapp", "signal", "telegram") || !added.add(name.lowercase())) continue
+            val column = android.widget.LinearLayout(this)
+            column.tag = "social"
+            column.orientation = android.widget.LinearLayout.VERTICAL
+            column.gravity = android.view.Gravity.CENTER
+            column.setBackgroundResource(org.fossify.contacts.R.drawable.ios_card)
+            val icon = android.widget.ImageView(this)
+            icon.setImageDrawable(source.drawable)
+            column.addView(icon, android.widget.LinearLayout.LayoutParams(dp(28), dp(28)))
+            val label = android.widget.TextView(this)
+            label.text = name
+            label.textSize = 11f
+            label.maxLines = 1
+            label.gravity = android.view.Gravity.CENTER
+            label.setTextColor(getProperTextColor())
+            column.addView(label)
+            column.setOnClickListener { source.performClick() }
+            val params = android.widget.LinearLayout.LayoutParams(dp(64), dp(60))
+            params.marginStart = dp(3)
+            params.marginEnd = dp(3)
+            holder.addView(column, params)
+        }
+    }
+
+    private fun addButtonLabels() {
+        listOf(
+            binding.contactSendSms to "Message",
+            binding.contactStartCall to "Call",
+            binding.contactSendEmail to "Mail"
+        ).forEach { (button, text) ->
+            val holder = binding.contactActionsHolder
+            if (button.parent === holder) {
+                val density = resources.displayMetrics.density
+                fun dp(value: Int) = (value * density).toInt()
+                val index = holder.indexOfChild(button)
+                holder.removeView(button)
+                val column = android.widget.LinearLayout(this)
+                column.orientation = android.widget.LinearLayout.VERTICAL
+                column.gravity = android.view.Gravity.CENTER
+                column.setBackgroundResource(org.fossify.contacts.R.drawable.ios_card)
+                button.background = null
+                button.setPadding(0, 0, 0, 0)
+                column.addView(button, android.widget.LinearLayout.LayoutParams(dp(28), dp(28)))
+                val label = android.widget.TextView(this)
+                label.text = text
+                label.textSize = 12f
+                label.setTextColor(getProperTextColor())
+                label.gravity = android.view.Gravity.CENTER
+                column.addView(label)
+                val params = android.widget.LinearLayout.LayoutParams(dp(64), dp(60))
+                params.marginStart = dp(3)
+                params.marginEnd = dp(3)
+                holder.addView(column, index, params)
+            }
+            (button.parent as android.view.View).visibility = button.visibility
+        }
+    }
+
+    private fun tintFromPhoto() {
+        val fallback = android.graphics.Color.rgb(70, 90, 130)
+        val color = fallback
+        val top = android.graphics.Color.argb(170, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
+        binding.contactWrapper.background = android.graphics.drawable.LayerDrawable(
+            arrayOf(
+                android.graphics.drawable.ColorDrawable(getProperBackgroundColor()),
+                android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(top, android.graphics.Color.TRANSPARENT)
+                )
+            )
+        )
+        // The photo may still be loading, so try once more shortly
+        if (!tintRetried) {
+            tintRetried = true
+            binding.contactPhoto.postDelayed({ tintFromPhoto() }, 600)
+        }
+    }
+
+    private var tintRetried = false
 
     private fun setupViewContact() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)

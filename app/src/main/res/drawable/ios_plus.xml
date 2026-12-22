@@ -1,0 +1,14 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <size android:width="18dp" android:height="18dp" />
+            <solid android:color="#34C759" />
+        </shape>
+    </item>
+    <item android:width="10dp" android:height="2dp" android:gravity="center">
+        <shape><solid android:color="#FFFFFF" /></shape>
+    </item>
+    <item android:width="2dp" android:height="10dp" android:gravity="center">
+        <shape><solid android:color="#FFFFFF" /></shape>
+    </item>
+</layer-list>

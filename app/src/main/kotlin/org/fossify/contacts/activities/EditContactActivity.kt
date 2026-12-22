@@ -252,6 +252,16 @@ class EditContactActivity : ContactActivity() {
 
     private fun gotContact() {
         binding.contactScrollview.beVisible()
+        binding.contactScrollview.viewTreeObserver.addOnScrollChangedListener {
+            binding.contactAppbar.translationY = -binding.contactScrollview.scrollY.toFloat()
+        }
+        binding.contactWrapper.viewTreeObserver.addOnGlobalLayoutListener { styleEditForm(); alignEditBlocks() }
+        binding.contactPhoto.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        binding.contactPhoto.clipToOutline = true
         if (contact == null) {
             setupNewContact()
         } else {
@@ -1770,6 +1780,157 @@ class EditContactActivity : ContactActivity() {
                         adapter.autoComplete = true
                         adapter.filter.filter(it)
                     }, AUTO_COMPLETE_DELAY)
+                }
+            }
+        }
+    }
+
+    private val styledViews = java.util.Collections.newSetFromMap(java.util.WeakHashMap<android.view.View, Boolean>())
+
+    private fun styleEditForm() {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        // Name fields, notes and organisation become grouped cards
+        val names = listOf<android.widget.EditText>(
+            binding.contactPrefix, binding.contactFirstName, binding.contactMiddleName,
+            binding.contactSurname, binding.contactSuffix, binding.contactNickname
+        ).filter { it.visibility == android.view.View.VISIBLE }
+        val singles = listOf<android.widget.EditText>(binding.contactNotes, binding.contactOrganizationCompany, binding.contactOrganizationJobPosition)
+        (names + singles).forEach { field ->
+            if (styledViews.add(field)) {
+                val first = names.firstOrNull() === field
+                val last = names.lastOrNull() === field
+                val top = if (first || field !in names) 14f * density else 0f
+                val bottom = if (last || field !in names) 14f * density else 0f
+                val card = android.graphics.drawable.GradientDrawable()
+                card.setColor(resources.getColor(org.fossify.contacts.R.color.ios_card, theme))
+                card.cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+                field.background = card
+                field.setPadding(dp(16), dp(14), dp(16), dp(14))
+                val params = field.layoutParams as android.view.ViewGroup.MarginLayoutParams
+                params.marginStart = dp(16)
+                params.marginEnd = dp(16)
+                params.topMargin = when {
+                    first -> dp(24)
+                    field in names -> 1
+                    else -> dp(12)
+                }
+                params.bottomMargin = 0
+                params.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                field.layoutParams = params
+            }
+        }
+
+        // Rows inside the cards get a thin line instead of the blue underline
+        fun cleanRows(view: android.view.View) {
+            if (view is android.widget.EditText && view !in names && view !in singles && styledViews.add(view)) {
+                view.setBackgroundResource(org.fossify.contacts.R.drawable.ios_field)
+                view.setPadding(dp(8), dp(12), dp(8), dp(12))
+            }
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) cleanRows(view.getChildAt(i))
+            }
+        }
+        cleanRows(binding.contactWrapper)
+
+        listOf(
+            binding.contactNumbersAddNew, binding.contactEmailsAddNew, binding.contactAddressesAddNew,
+            binding.contactImsAddNew, binding.contactEventsAddNew, binding.contactWebsitesAddNew,
+            binding.contactGroupsAddNew
+        ).forEach { button ->
+            if (styledViews.add(button)) {
+                val circle = android.graphics.drawable.GradientDrawable()
+                circle.shape = android.graphics.drawable.GradientDrawable.OVAL
+                circle.setColor(android.graphics.Color.rgb(52, 199, 89))
+                button.background = circle
+                button.setColorFilter(android.graphics.Color.WHITE)
+                button.setPadding(dp(4), dp(4), dp(4), dp(4))
+                val params = button.layoutParams as android.widget.RelativeLayout.LayoutParams
+                params.width = dp(18)
+                params.height = dp(18)
+                params.removeRule(android.widget.RelativeLayout.CENTER_HORIZONTAL)
+                params.addRule(android.widget.RelativeLayout.ALIGN_PARENT_END)
+                params.marginEnd = dp(28)
+                params.topMargin = dp(6)
+                params.bottomMargin = dp(10)
+                button.layoutParams = params
+            }
+        }
+    }
+
+    private fun alignEditBlocks() {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        // Every card gets the same left and right edge
+        val names = listOf<android.view.View>(
+            binding.contactPrefix, binding.contactFirstName, binding.contactMiddleName,
+            binding.contactSurname, binding.contactSuffix, binding.contactNickname
+        )
+        val cards = listOf<android.view.View>(
+            binding.contactNumbersHolder, binding.contactEmailsHolder, binding.contactAddressesHolder,
+            binding.contactImsHolder, binding.contactEventsHolder, binding.contactNotes, binding.contactRingtone,
+            binding.contactOrganizationCompany, binding.contactOrganizationJobPosition,
+            binding.contactWebsitesHolder, binding.contactGroupsHolder, binding.contactSource
+        )
+        (names + cards).forEach { block ->
+            val params = block.layoutParams as android.widget.RelativeLayout.LayoutParams
+            val top = if (block in cards) dp(12) else params.topMargin
+            if (params.marginStart != dp(16) || params.marginEnd != dp(16) || params.topMargin != top) {
+                params.removeRule(android.widget.RelativeLayout.END_OF)
+                params.removeRule(android.widget.RelativeLayout.RIGHT_OF)
+                params.addRule(android.widget.RelativeLayout.ALIGN_PARENT_START)
+                params.marginStart = dp(16)
+                params.marginEnd = dp(16)
+                params.topMargin = top
+                block.layoutParams = params
+            }
+        }
+
+        listOf(
+            binding.contactNumbersAddNew, binding.contactEmailsAddNew, binding.contactAddressesAddNew,
+            binding.contactImsAddNew, binding.contactWebsitesAddNew, binding.contactGroupsAddNew
+        ).forEach { button ->
+            if (button.tag != "ios_plus") {
+                button.tag = "ios_plus"
+                button.setImageResource(org.fossify.contacts.R.drawable.ios_plus)
+                button.setPadding(0, 0, 0, 0)
+            }
+            button.background = null
+            button.clearColorFilter()
+        }
+
+        // Only one birthday, so no + button there
+        if (binding.contactEventsAddNew.visibility != android.view.View.GONE) {
+            binding.contactEventsAddNew.visibility = android.view.View.GONE
+        }
+
+        // A red minus on each row once there are two or more
+        listOf(
+            binding.contactNumbersHolder, binding.contactEmailsHolder, binding.contactAddressesHolder,
+            binding.contactImsHolder, binding.contactWebsitesHolder
+        ).forEach { holder ->
+            val needed = holder.childCount >= 2
+            for (i in 0 until holder.childCount) {
+                val row = holder.getChildAt(i) as android.widget.RelativeLayout
+                val existing = row.findViewWithTag<android.view.View>("remove")
+                if (needed && existing == null) {
+                    val minus = android.widget.ImageView(this)
+                    minus.tag = "remove"
+                    minus.contentDescription = "Remove"
+                    minus.setImageResource(org.fossify.contacts.R.drawable.ios_minus)
+                    val params = android.widget.RelativeLayout.LayoutParams(dp(18), dp(18))
+                    params.addRule(android.widget.RelativeLayout.ALIGN_PARENT_END)
+                    params.topMargin = dp(12)
+                    params.marginEnd = -dp(32)
+                    row.clipToPadding = false
+                    row.setPaddingRelative(row.paddingStart, row.paddingTop, row.paddingEnd + dp(32), row.paddingBottom)
+                    minus.setOnClickListener { holder.removeView(row) }
+                    row.addView(minus, params)
+                } else if (!needed && existing != null) {
+                    row.removeView(existing)
+                    row.setPaddingRelative(row.paddingStart, row.paddingTop, row.paddingEnd - dp(32), row.paddingBottom)
                 }
             }
         }

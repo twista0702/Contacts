@@ -443,6 +443,12 @@ class ContactsAdapter(
             if (showContactThumbnails) {
                 val placeholderImage =
                     SimpleContactsHelper(context).getContactLetterIcon(fullName).toDrawable(resources)
+                findViewById<ImageView>(org.fossify.commons.R.id.item_contact_image).colorFilter =
+                    if (contact.photoUri.isEmpty() && contact.photo == null) {
+                        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+                    } else {
+                        null
+                    }
                 if (contact.photoUri.isEmpty() && contact.photo == null) {
                     findViewById<ImageView>(org.fossify.commons.R.id.item_contact_image).setImageDrawable(placeholderImage)
                 } else {

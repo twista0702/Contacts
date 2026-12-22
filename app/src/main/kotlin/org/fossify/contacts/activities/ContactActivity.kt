@@ -83,8 +83,11 @@ abstract class ContactActivity : SimpleActivity() {
     abstract fun systemRingtoneSelected(uri: Uri?)
 
     fun showPhotoPlaceholder(photoView: ImageView) {
-        val placeholder = BitmapDrawable(resources, getBigLetterPlaceholder(contact?.getNameToDisplay() ?: "A"))
-        photoView.setImageDrawable(placeholder)
+        val avatar = getDrawable(org.fossify.contacts.R.drawable.ios_avatar) as android.graphics.drawable.AnimationDrawable
+        avatar.setEnterFadeDuration(1200)
+        avatar.setExitFadeDuration(1200)
+        photoView.setImageDrawable(avatar)
+        photoView.post { avatar.start() }
         currentContactPhotoPath = ""
         contact?.photo = null
     }
@@ -100,7 +103,7 @@ abstract class ContactActivity : SimpleActivity() {
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
             .centerCrop()
 
-        val wantedWidth = realScreenSize.x
+        val wantedWidth = if (this is ViewContactActivity || this is EditContactActivity) resources.getDimension(R.dimen.top_contact_image_height).toInt() else realScreenSize.x
         val wantedHeight = resources.getDimension(R.dimen.top_contact_image_height).toInt()
 
         Glide.with(this)

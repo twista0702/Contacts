@@ -17,6 +17,12 @@ class GroupsFragment(context: Context, attributeSet: AttributeSet) : MyViewPager
         super.onFinishInflate()
         binding = FragmentGroupsBinding.bind(this)
         innerBinding = FragmentLayout(FragmentLayoutBinding.bind(binding.root))
+        findViewById<android.widget.TextView>(org.fossify.contacts.R.id.fragment_title).setText(org.fossify.contacts.R.string.title_groups)
+        findViewById<androidx.recyclerview.widget.RecyclerView>(org.fossify.contacts.R.id.fragment_list).addItemDecoration(
+            androidx.recyclerview.widget.DividerItemDecoration(context, androidx.recyclerview.widget.DividerItemDecoration.VERTICAL).apply {
+                setDrawable(context.getDrawable(org.fossify.contacts.R.drawable.ios_divider)!!)
+            }
+        )
     }
 
     override fun fabClicked() {

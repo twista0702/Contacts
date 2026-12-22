@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <gradient android:angle="270" android:startColor="#7FE0E8" android:endColor="#1C9FD6" />
+        </shape>
+    </item>
+    <item android:width="120dp" android:height="120dp" android:gravity="center"
+        android:drawable="@drawable/ic_contacts_fg" />
+</layer-list>

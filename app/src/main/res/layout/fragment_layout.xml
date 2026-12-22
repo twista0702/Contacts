@@ -8,7 +8,17 @@
         android:layout_height="wrap_content">
 
         <org.fossify.commons.views.MyTextView
+            android:id="@+id/fragment_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/activity_margin"
+            android:paddingEnd="@dimen/activity_margin"
+            android:textSize="34sp"
+            android:textStyle="bold" />
+
+        <org.fossify.commons.views.MyTextView
             android:id="@+id/fragment_placeholder"
+            android:layout_below="@+id/fragment_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_centerHorizontal="true"
@@ -37,6 +47,7 @@
 
         <com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
             android:id="@+id/fragment_fastscroller"
+            android:layout_below="@+id/fragment_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
