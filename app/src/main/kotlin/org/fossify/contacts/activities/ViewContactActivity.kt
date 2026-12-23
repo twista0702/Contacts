@@ -219,6 +219,7 @@ class ViewContactActivity : ContactActivity() {
 
         binding.contactScrollview.beVisible()
         binding.contactWrapper.viewTreeObserver.addOnGlobalLayoutListener {
+            styleViewPage()
             tintHeader(binding.contactToolbar, binding.contactToggleFavorite, binding.contactSendSms,
                 binding.contactStartCall, binding.contactSendEmail)
         }
@@ -414,6 +415,108 @@ class ViewContactActivity : ContactActivity() {
         }
     }
 
+    private fun dip(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun glass(oval: Boolean): android.graphics.drawable.GradientDrawable {
+        val shape = android.graphics.drawable.GradientDrawable()
+        if (oval) shape.shape = android.graphics.drawable.GradientDrawable.OVAL else shape.cornerRadius = dip(18).toFloat()
+        shape.setColor(0x33909090)
+        shape.setStroke(dip(1), 0x66FFFFFF)
+        return shape
+    }
+
+    private fun styleViewPage() {
+        val person = contact ?: return
+        if (binding.contactToolbar.tag != "ios") {
+            binding.contactToolbar.tag = "ios"
+            binding.contactToolbar.setNavigationIcon(org.fossify.contacts.R.drawable.ios_back)
+            val edit = android.widget.TextView(this)
+            edit.id = android.view.View.generateViewId()
+            edit.text = "Edit"
+            edit.textSize = 16f
+            edit.gravity = android.view.Gravity.CENTER
+            edit.setTextColor(getProperTextColor())
+            edit.background = glass(false)
+            edit.setOnClickListener { launchEditContact(contact!!, false) }
+            binding.contactToolbar.addView(
+                edit, androidx.appcompat.widget.Toolbar.LayoutParams(dip(64), dip(36), android.view.Gravity.END)
+            )
+            binding.contactName.textSize = 32f
+            binding.contactName.setTypeface(binding.contactName.typeface, android.graphics.Typeface.BOLD)
+            addBottomRows()
+        }
+
+        // Edit is at the top now, and the favourite is in the list
+        if (binding.contactActionEdit.visibility != android.view.View.GONE) binding.contactActionEdit.visibility = android.view.View.GONE
+        if (binding.contactToggleFavorite.visibility != android.view.View.GONE) {
+            binding.contactToggleFavorite.visibility = android.view.View.GONE
+        }
+        val favorite = binding.contactBottomActions.findViewWithTag<android.widget.TextView>("favorite")
+        val label = if (binding.contactToggleFavorite.tag == 1) "Remove from Favorites" else "Add to Favorites"
+        if (favorite != null && favorite.text.toString() != label) favorite.text = label
+
+        styleRoundButtons(person.phoneNumbers.isNotEmpty(), person.emails.isNotEmpty())
+    }
+
+    private fun addBottomRows() {
+        fun row(text: String): android.widget.TextView {
+            val view = android.widget.TextView(this)
+            view.text = text
+            view.textSize = 17f
+            view.setTextColor(getProperTextColor())
+            view.setBackgroundResource(org.fossify.contacts.R.drawable.ios_field)
+            view.setPadding(0, dip(15), 0, dip(15))
+            return view
+        }
+
+        val message = row("Send Message")
+        message.tag = "message"
+        message.setOnClickListener { if (!contact?.phoneNumbers.isNullOrEmpty()) trySendSMS() }
+        binding.contactBottomActions.addView(message, 0)
+
+        val favorite = row("Add to Favorites")
+        favorite.tag = "favorite"
+        favorite.setOnClickListener {
+            binding.contactToggleFavorite.performClick()
+            favorite.postDelayed({ styleViewPage() }, 100)
+        }
+        val afterShare = binding.contactBottomActions.indexOfChild(binding.contactActionShare) + 1
+        binding.contactBottomActions.addView(favorite, afterShare)
+    }
+
+    // Round see-through buttons, faded when there is no number or email
+    private fun styleRoundButtons(hasPhone: Boolean, hasEmail: Boolean) {
+        val holder = binding.contactActionsHolder
+        val message = binding.contactBottomActions.findViewWithTag<android.view.View>("message")
+        if (message != null && message.alpha != (if (hasPhone) 1f else 0.35f)) message.alpha = if (hasPhone) 1f else 0.35f
+        val size = if (holder.childCount > 5) dip(46) else dip(56)
+
+        for (i in 0 until holder.childCount) {
+            val column = holder.getChildAt(i) as? android.widget.LinearLayout ?: continue
+            val icon = column.getChildAt(0) as? android.widget.ImageView ?: continue
+            val usable = when (icon.id) {
+                org.fossify.contacts.R.id.contact_send_sms, org.fossify.contacts.R.id.contact_start_call -> hasPhone
+                org.fossify.contacts.R.id.contact_send_email -> hasEmail
+                else -> true
+            }
+            if (column.visibility != android.view.View.VISIBLE) column.visibility = android.view.View.VISIBLE
+            if (icon.visibility != android.view.View.VISIBLE) icon.visibility = android.view.View.VISIBLE
+            if (icon.isEnabled != usable) icon.isEnabled = usable
+            val alpha = if (usable) 1f else 0.35f
+            if (column.alpha != alpha) column.alpha = alpha
+
+            if (icon.tag != "round$size") {
+                icon.tag = "round$size"
+                column.background = null
+                icon.background = glass(true)
+                val padding = size / 4
+                icon.setPadding(padding, padding, padding, padding)
+                icon.layoutParams = android.widget.LinearLayout.LayoutParams(size, size)
+                column.layoutParams = column.layoutParams.apply { height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT }
+            }
+        }
+    }
+
     private fun addButtonLabels() {
         listOf(
             binding.contactSendSms to "Message",
@@ -449,26 +552,15 @@ class ViewContactActivity : ContactActivity() {
     }
 
     private fun tintFromPhoto() {
-        val fallback = android.graphics.Color.rgb(70, 130, 220)
-        val color = fallback
-        val top = android.graphics.Color.argb(70, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
-        binding.contactWrapper.background = android.graphics.drawable.LayerDrawable(
-            arrayOf(
-                android.graphics.drawable.ColorDrawable(getProperBackgroundColor()),
-                android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(top, android.graphics.Color.TRANSPARENT)
-                )
-            )
+        val light = androidx.core.graphics.ColorUtils.calculateLuminance(getProperBackgroundColor()) > 0.5
+        val colors = if (light) intArrayOf(0xFFE9E2F3.toInt(), 0xFFD4E6EE.toInt(), 0xFFCFC6E6.toInt())
+        else intArrayOf(0xFF3A3552.toInt(), 0xFF22344A.toInt(), 0xFF171126.toInt())
+        binding.contactWrapper.background = null
+        binding.contactScrollview.background = null
+        (binding.contactScrollview.parent as android.view.View).background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, colors
         )
-        // The photo may still be loading, so try once more shortly
-        if (!tintRetried) {
-            tintRetried = true
-            binding.contactPhoto.postDelayed({ tintFromPhoto() }, 600)
-        }
     }
-
-    private var tintRetried = false
 
     private fun setupViewContact() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
