@@ -128,6 +128,29 @@ class ViewContactActivity : ContactActivity() {
             }
         }
 
+        binding.contactToolbar.menu.apply {
+            findItem(R.id.edit).isVisible = false
+            findItem(R.id.share).isVisible = false
+            findItem(R.id.delete).isVisible = false
+        }
+
+        binding.contactActionEdit.setTextColor(getProperTextColor())
+        binding.contactActionShare.setTextColor(getProperTextColor())
+        binding.contactActionDelete.setTextColor(android.graphics.Color.rgb(255, 59, 48))
+        binding.contactActionEdit.setOnClickListener {
+            if (contact != null) {
+                launchEditContact(contact!!, false)
+            }
+        }
+        binding.contactActionShare.setOnClickListener {
+            if (fullContact != null) {
+                shareContact(fullContact!!)
+            }
+        }
+        binding.contactActionDelete.setOnClickListener {
+            deleteContactWithMergeLogic()
+        }
+
         binding.contactToolbar.setNavigationOnClickListener {
             finish()
         }
