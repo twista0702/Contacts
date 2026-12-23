@@ -26,8 +26,8 @@
                 android:contentDescription="@string/change_photo"
                 android:scaleType="centerCrop"
                 tools:src="@drawable/ic_person_vector"
-            android:layout_width="132dp"
-            android:layout_height="132dp"
+            android:layout_width="164dp"
+            android:layout_height="164dp"
             android:layout_centerHorizontal="true"
             android:layout_marginTop="104dp"/>
 

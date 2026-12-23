@@ -29,6 +29,7 @@ import androidx.core.widget.doAfterTextChanged
 import org.fossify.commons.dialogs.ConfirmationAdvancedDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.dialogs.SelectAlarmSoundDialog
+import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beInvisible
@@ -1778,7 +1779,7 @@ class EditContactActivity : ContactActivity() {
         val t = if (top) dip(14).toFloat() else 0f
         val b = if (bottom) dip(14).toFloat() else 0f
         val card = android.graphics.drawable.GradientDrawable()
-        card.setColor(resources.getColor(org.fossify.contacts.R.color.ios_card, theme))
+        card.setColor(if (isLightPage()) android.graphics.Color.WHITE else android.graphics.Color.rgb(28, 28, 30))
         card.cornerRadii = floatArrayOf(t, t, t, t, b, b, b, b)
         return card
     }
@@ -1801,6 +1802,7 @@ class EditContactActivity : ContactActivity() {
     }
 
     private fun layoutIosForm() {
+        paintPage()
         styleToolbar()
         stylePhotoButton()
 
@@ -1888,6 +1890,93 @@ class EditContactActivity : ContactActivity() {
             binding.contactNumbersHolder, binding.contactEmailsHolder, binding.contactAddressesHolder,
             binding.contactImsHolder, binding.contactWebsitesHolder
         ).forEach { addRemoveButtons(it) }
+        moveLabelsLeft()
+    }
+
+    private fun isLightPage() =
+        androidx.core.graphics.ColorUtils.calculateLuminance(getProperBackgroundColor()) > 0.5
+
+    private fun paintPage() {
+        if (styledViews.add(binding.contactWrapper)) {
+            val color = if (isLightPage()) android.graphics.Color.rgb(242, 242, 247) else android.graphics.Color.BLACK
+            (binding.contactScrollview.parent as android.view.View).setBackgroundColor(color)
+            binding.contactScrollview.setBackgroundColor(color)
+            binding.contactSource.background = cardShape(true, true)
+            binding.contactSource.setPadding(dip(16), dip(14), dip(16), dip(14))
+        }
+
+        // Favourite is on the contact page, so it no longer floats here
+        if (binding.contactToggleFavorite.visibility != android.view.View.GONE) {
+            binding.contactToggleFavorite.visibility = android.view.View.GONE
+        }
+    }
+
+    // Blue label with a small arrow on the left, value on the right
+    private fun moveLabelsLeft() {
+        val blue = android.graphics.Color.rgb(10, 132, 255)
+        listOf(
+            binding.contactNumbersHolder, binding.contactEmailsHolder,
+            binding.contactAddressesHolder, binding.contactImsHolder
+        ).forEach { holder ->
+            for (i in 0 until holder.childCount) {
+                val row = holder.getChildAt(i) as android.widget.RelativeLayout
+                val children = (0 until row.childCount).map { row.getChildAt(it) }
+                val label = children.filterIsInstance<android.widget.TextView>().firstOrNull {
+                    it !is android.widget.EditText && it.id != android.view.View.NO_ID &&
+                        resources.getResourceEntryName(it.id).endsWith("_type")
+                } ?: continue
+                if (label.currentTextColor != blue) label.setTextColor(blue)
+                if (!styledViews.add(row)) continue
+
+                val labelParams = label.layoutParams as android.widget.RelativeLayout.LayoutParams
+                labelParams.removeRule(android.widget.RelativeLayout.ALIGN_PARENT_END)
+                labelParams.removeRule(android.widget.RelativeLayout.ALIGN_PARENT_RIGHT)
+                labelParams.addRule(android.widget.RelativeLayout.ALIGN_PARENT_START)
+                labelParams.width = dip(92)
+                label.layoutParams = labelParams
+                label.gravity = android.view.Gravity.CENTER_VERTICAL
+                label.maxLines = 1
+                label.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, org.fossify.contacts.R.drawable.ios_chevron, 0)
+
+                children.forEach { child ->
+                    if (child === label || child.tag == "remove") return@forEach
+                    val params = child.layoutParams as android.widget.RelativeLayout.LayoutParams
+                    val beside = params.getRule(android.widget.RelativeLayout.START_OF) == label.id ||
+                        params.getRule(android.widget.RelativeLayout.LEFT_OF) == label.id
+                    if (beside) {
+                        params.removeRule(android.widget.RelativeLayout.START_OF)
+                        params.removeRule(android.widget.RelativeLayout.LEFT_OF)
+                    }
+                    when {
+                        // the favourite-number star goes to the far right
+                        child is android.widget.ImageView -> params.addRule(android.widget.RelativeLayout.ALIGN_PARENT_END)
+                        // first line sits beside the label
+                        child is android.widget.EditText && (beside || resources.getResourceEntryName(child.id) == "contact_street") ->
+                            params.addRule(android.widget.RelativeLayout.END_OF, label.id)
+                        // the other address lines line up under it
+                        else -> params.marginStart = dip(92)
+                    }
+                    child.layoutParams = params
+                }
+            }
+        }
+
+        // Clearer hints that are not cut off
+        fun hints(view: android.view.View) {
+            if (view is android.widget.EditText && view.id != android.view.View.NO_ID) {
+                val wanted = when (resources.getResourceEntryName(view.id)) {
+                    "contact_neighborhood" -> "Apt / suite"
+                    "contact_pobox" -> "PO box"
+                    "contact_im" -> "Username"
+                    else -> null
+                }
+                if (wanted != null && view.hint?.toString() != wanted) view.hint = wanted
+            }
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) hints(view.getChildAt(i))
+            }
+        }
+        hints(binding.contactWrapper)
     }
 
     private fun hasText(view: android.view.View): Boolean = when (view) {
@@ -1954,7 +2043,7 @@ class EditContactActivity : ContactActivity() {
             ).forEach { params.removeRule(it) }
             params.addRule(android.widget.RelativeLayout.BELOW, R.id.contact_photo)
             params.addRule(android.widget.RelativeLayout.CENTER_HORIZONTAL)
-            params.setMargins(0, dip(10), 0, 0)
+            params.setMargins(0, dip(6), 0, 0)
             button.layoutParams = params
         }
     }
