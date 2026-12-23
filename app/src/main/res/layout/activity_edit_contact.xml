@@ -209,7 +209,7 @@
             <LinearLayout
                 android:id="@+id/contact_numbers_holder"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/contact_nickname"
+                android:layout_below="@+id/contact_organization_company"
                 android:orientation="vertical"
             android:background="@drawable/ios_card"
             android:layout_marginBottom="4dp"
@@ -503,7 +503,7 @@
             <org.fossify.commons.views.MyEditText
                 android:id="@+id/contact_organization_company"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/contact_ringtone"
+                android:layout_below="@+id/contact_nickname"
                 android:layout_centerVertical="true"
                 android:layout_marginTop="@dimen/normal_margin"
                 android:hint="@string/company"
@@ -520,7 +520,7 @@
             <org.fossify.commons.views.MyEditText
                 android:id="@+id/contact_organization_job_position"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/contact_organization_company"
+                android:layout_below="@+id/contact_ringtone"
                 android:layout_centerVertical="true"
                 android:layout_marginTop="@dimen/normal_margin"
                 android:hint="@string/job_position"
