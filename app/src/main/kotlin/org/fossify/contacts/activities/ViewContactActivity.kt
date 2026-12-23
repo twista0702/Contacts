@@ -458,6 +458,69 @@ class ViewContactActivity : ContactActivity() {
         styleRoundButtons(person.phoneNumbers.isNotEmpty(), person.emails.isNotEmpty())
     }
 
+    private val locationPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { granted ->
+        if (granted.values.any { it }) shareMyLocation() else note("Location permission is needed to share it")
+    }
+
+    private fun note(text: String) =
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+
+    private fun askForLocation() {
+        if (contact?.phoneNumbers.isNullOrEmpty()) return
+        val wanted = arrayOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        val allowed = wanted.any { checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (allowed) shareMyLocation() else locationPermission.launch(wanted)
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun shareMyLocation() {
+        val manager = getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+        val fine = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val choices = mutableListOf<String>()
+        if (android.os.Build.VERSION.SDK_INT >= 31) choices.add("fused")
+        choices.add(android.location.LocationManager.NETWORK_PROVIDER)
+        if (fine) choices.add(android.location.LocationManager.GPS_PROVIDER)
+        val provider = choices.firstOrNull { it in manager.allProviders && manager.isProviderEnabled(it) }
+        if (provider == null) {
+            note("Turn on Location on your phone first")
+            return
+        }
+
+        note("Getting your location…")
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            manager.getCurrentLocation(provider, null, mainExecutor) { sendLocation(it) }
+        } else {
+            sendLocation(manager.getLastKnownLocation(provider))
+        }
+    }
+
+    private fun sendLocation(location: android.location.Location?) {
+        if (isFinishing || isDestroyed) return
+        val numbers = contact?.phoneNumbers ?: return
+        val number = (numbers.firstOrNull { it.isPrimary } ?: numbers.firstOrNull())?.value ?: return
+        if (location == null) {
+            note("Could not get your location. Try again outdoors")
+            return
+        }
+
+        val link = "https://maps.google.com/?q=${location.latitude},${location.longitude}"
+        val message = android.content.Intent(
+            android.content.Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", number, null)
+        )
+        message.putExtra("sms_body", "My location: $link")
+        try {
+            startActivity(message)
+        } catch (e: android.content.ActivityNotFoundException) {
+            note("No messaging app found")
+        }
+    }
+
     private fun addBottomRows() {
         fun row(text: String): android.widget.TextView {
             val view = android.widget.TextView(this)
@@ -482,6 +545,11 @@ class ViewContactActivity : ContactActivity() {
         }
         val afterShare = binding.contactBottomActions.indexOfChild(binding.contactActionShare) + 1
         binding.contactBottomActions.addView(favorite, afterShare)
+
+        val location = row("Share My Location")
+        location.tag = "location"
+        location.setOnClickListener { askForLocation() }
+        binding.contactBottomActions.addView(location, afterShare + 1)
     }
 
     // Round see-through buttons, faded when there is no number or email
@@ -489,6 +557,8 @@ class ViewContactActivity : ContactActivity() {
         val holder = binding.contactActionsHolder
         val message = binding.contactBottomActions.findViewWithTag<android.view.View>("message")
         if (message != null && message.alpha != (if (hasPhone) 1f else 0.35f)) message.alpha = if (hasPhone) 1f else 0.35f
+        val location = binding.contactBottomActions.findViewWithTag<android.view.View>("location")
+        if (location != null && location.alpha != (if (hasPhone) 1f else 0.35f)) location.alpha = if (hasPhone) 1f else 0.35f
         val size = if (holder.childCount > 5) dip(46) else dip(56)
 
         for (i in 0 until holder.childCount) {
