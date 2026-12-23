@@ -521,6 +521,19 @@ class ViewContactActivity : ContactActivity() {
         }
     }
 
+    private fun askToBlock() {
+        val numbers = contact?.phoneNumbers?.map { it.value }?.toTypedArray() ?: return
+        if (numbers.isEmpty()) return
+        val request = android.content.Intent()
+        request.setClassName("org.fossify.phone", "org.fossify.phone.activities.BlockNumbersActivity")
+        request.putExtra("numbers", numbers)
+        try {
+            startActivity(request)
+        } catch (e: android.content.ActivityNotFoundException) {
+            note("Install the updated Phone app to block numbers")
+        }
+    }
+
     private fun addBottomRows() {
         fun row(text: String): android.widget.TextView {
             val view = android.widget.TextView(this)
@@ -548,6 +561,12 @@ class ViewContactActivity : ContactActivity() {
 
         val location = row("Share My Location")
         location.tag = "location"
+
+        val block = row("Block Contact")
+        block.tag = "block"
+        block.setTextColor(android.graphics.Color.rgb(255, 59, 48))
+        block.setOnClickListener { askToBlock() }
+        binding.contactBottomActions.addView(block)
         location.setOnClickListener { askForLocation() }
         binding.contactBottomActions.addView(location, afterShare + 1)
     }
@@ -559,6 +578,8 @@ class ViewContactActivity : ContactActivity() {
         if (message != null && message.alpha != (if (hasPhone) 1f else 0.35f)) message.alpha = if (hasPhone) 1f else 0.35f
         val location = binding.contactBottomActions.findViewWithTag<android.view.View>("location")
         if (location != null && location.alpha != (if (hasPhone) 1f else 0.35f)) location.alpha = if (hasPhone) 1f else 0.35f
+        val block = binding.contactBottomActions.findViewWithTag<android.view.View>("block")
+        if (block != null && block.alpha != (if (hasPhone) 1f else 0.35f)) block.alpha = if (hasPhone) 1f else 0.35f
         val size = if (holder.childCount > 5) dip(46) else dip(56)
 
         for (i in 0 until holder.childCount) {
