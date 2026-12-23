@@ -1802,6 +1802,7 @@ class EditContactActivity : ContactActivity() {
     }
 
     private fun layoutIosForm() {
+        hideEmptyRows()
         paintPage()
         styleToolbar()
         stylePhotoButton()
@@ -1838,22 +1839,32 @@ class EditContactActivity : ContactActivity() {
         place(binding.contactRingtone, dip(12), 0)
         place(binding.contactSource, dip(12), 0)
 
+        val wantsBirthday = binding.contactEventsHolder.visibility == android.view.View.VISIBLE &&
+            visibleRows(binding.contactEventsHolder) == 0
+        val birthdayButton = if (wantsBirthday) android.view.View.VISIBLE else android.view.View.GONE
+        if (binding.contactEventsAddNew.visibility != birthdayButton) {
+            binding.contactEventsAddNew.visibility = birthdayButton
+        }
+
         // Each section is a card that ends with its "add" row
         listOf(
             Triple(binding.contactNumbersHolder, binding.contactNumbersAddNew, "add phone"),
             Triple(binding.contactEmailsHolder, binding.contactEmailsAddNew, "add email"),
             Triple(binding.contactAddressesHolder, binding.contactAddressesAddNew, "add address"),
             Triple(binding.contactImsHolder, binding.contactImsAddNew, "add instant message"),
+            Triple(binding.contactEventsHolder, binding.contactEventsAddNew, "add birthday"),
             Triple(binding.contactWebsitesHolder, binding.contactWebsitesAddNew, "add url"),
             Triple(binding.contactGroupsHolder, binding.contactGroupsAddNew, "add group")
         ).forEach { (holder, button, text) ->
             val hasAdd = button.visibility == android.view.View.VISIBLE
-            val key = "card$hasAdd${holder.childCount > 0}"
+            val shown = visibleRows(holder)
+            val key = "card$hasAdd${shown > 0}"
             if (holder.tag != key) {
                 holder.tag = key
                 val left = holder.paddingLeft
-                holder.background = cardShape(true, !hasAdd)
-                holder.setPadding(left, dip(4), holder.paddingRight, dip(4))
+                holder.background = if (shown > 0) cardShape(true, !hasAdd) else null
+                val gap = if (shown > 0) dip(4) else 0
+                holder.setPadding(left, gap, holder.paddingRight, gap)
                 button.background = null
                 button.clearColorFilter()
                 button.setPadding(0, 0, 0, 0)
@@ -1862,15 +1873,12 @@ class EditContactActivity : ContactActivity() {
                 button.setImageDrawable(IosRow(text, getProperTextColor(), resources.displayMetrics.density, true))
                 button.layoutParams.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
                 button.layoutParams.height = dip(48)
-                button.background = cardShape(holder.childCount == 0, true)
+                button.background = cardShape(shown == 0, true)
             }
             place(holder, dip(12), 0)
             place(button, 0, 0)
         }
 
-        binding.contactEventsAddNew.visibility = android.view.View.GONE
-        if (styledViews.add(binding.contactEventsHolder)) binding.contactEventsHolder.background = cardShape(true, true)
-        place(binding.contactEventsHolder, dip(12), 0)
 
         // Thin lines instead of underlines inside the cards
         fun cleanRows(view: android.view.View) {
@@ -1916,7 +1924,8 @@ class EditContactActivity : ContactActivity() {
         val blue = android.graphics.Color.rgb(10, 132, 255)
         listOf(
             binding.contactNumbersHolder, binding.contactEmailsHolder,
-            binding.contactAddressesHolder, binding.contactImsHolder
+            binding.contactAddressesHolder, binding.contactImsHolder,
+            binding.contactEventsHolder
         ).forEach { holder ->
             for (i in 0 until holder.childCount) {
                 val row = holder.getChildAt(i) as android.widget.RelativeLayout
@@ -1932,7 +1941,7 @@ class EditContactActivity : ContactActivity() {
                 labelParams.removeRule(android.widget.RelativeLayout.ALIGN_PARENT_END)
                 labelParams.removeRule(android.widget.RelativeLayout.ALIGN_PARENT_RIGHT)
                 labelParams.addRule(android.widget.RelativeLayout.ALIGN_PARENT_START)
-                labelParams.width = dip(92)
+                labelParams.width = dip(112)
                 label.layoutParams = labelParams
                 label.gravity = android.view.Gravity.CENTER_VERTICAL
                 label.maxLines = 1
@@ -1951,10 +1960,11 @@ class EditContactActivity : ContactActivity() {
                         // the favourite-number star goes to the far right
                         child is android.widget.ImageView -> params.addRule(android.widget.RelativeLayout.ALIGN_PARENT_END)
                         // first line sits beside the label
-                        child is android.widget.EditText && (beside || resources.getResourceEntryName(child.id) == "contact_street") ->
+                        (child is android.widget.EditText && (beside || resources.getResourceEntryName(child.id) == "contact_street")) ||
+                            (child.id != android.view.View.NO_ID && resources.getResourceEntryName(child.id) == "contact_event") ->
                             params.addRule(android.widget.RelativeLayout.END_OF, label.id)
                         // the other address lines line up under it
-                        else -> params.marginStart = dip(92)
+                        else -> params.marginStart = dip(112)
                     }
                     child.layoutParams = params
                 }
@@ -1968,6 +1978,7 @@ class EditContactActivity : ContactActivity() {
                     "contact_neighborhood" -> "Apt / suite"
                     "contact_pobox" -> "PO box"
                     "contact_im" -> "Username"
+                    "contact_surname" -> "Last name"
                     else -> null
                 }
                 if (wanted != null && view.hint?.toString() != wanted) view.hint = wanted
@@ -1977,6 +1988,39 @@ class EditContactActivity : ContactActivity() {
             }
         }
         hints(binding.contactWrapper)
+    }
+
+    private var emptyRowsHidden = false
+
+    private fun visibleRows(holder: android.view.ViewGroup) =
+        (0 until holder.childCount).count { holder.getChildAt(it).visibility != android.view.View.GONE }
+
+    private fun hideEmptyRows() {
+        if (emptyRowsHidden) return
+        emptyRowsHidden = true
+        listOf(
+            binding.contactNumbersHolder, binding.contactEmailsHolder, binding.contactAddressesHolder,
+            binding.contactImsHolder, binding.contactWebsitesHolder
+        ).forEach { holder ->
+            for (i in 0 until holder.childCount) {
+                val row = holder.getChildAt(i)
+                if (!hasText(row)) row.visibility = android.view.View.GONE
+            }
+        }
+
+        val unknown = getString(org.fossify.commons.R.string.unknown)
+        for (i in 0 until binding.contactEventsHolder.childCount) {
+            val row = binding.contactEventsHolder.getChildAt(i)
+            val date = row.findViewById<android.widget.TextView>(R.id.contact_event)?.text?.toString().orEmpty()
+            if (date.isEmpty() || date == unknown) row.visibility = android.view.View.GONE
+        }
+
+        val noGroups = getString(R.string.no_groups)
+        for (i in 0 until binding.contactGroupsHolder.childCount) {
+            val row = binding.contactGroupsHolder.getChildAt(i)
+            val title = row.findViewById<android.widget.TextView>(R.id.contact_group)?.text?.toString()
+            if (title == noGroups) row.visibility = android.view.View.GONE
+        }
     }
 
     private fun hasText(view: android.view.View): Boolean = when (view) {
@@ -2005,7 +2049,7 @@ class EditContactActivity : ContactActivity() {
                 row.addView(button, params)
                 minus = button
             }
-            val wanted = if (holder.childCount > 1 || hasText(row)) android.view.View.VISIBLE else android.view.View.INVISIBLE
+            val wanted = if (visibleRows(holder) > 1 || hasText(row)) android.view.View.VISIBLE else android.view.View.INVISIBLE
             if (minus.visibility != wanted) minus.visibility = wanted
         }
     }
