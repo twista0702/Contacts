@@ -251,6 +251,9 @@ class EditContactActivity : ContactActivity() {
 
     private fun gotContact() {
         binding.contactScrollview.beVisible()
+        binding.contactWrapper.viewTreeObserver.addOnGlobalLayoutListener {
+            tintHeader(binding.contactToolbar, binding.contactToggleFavorite)
+        }
         binding.contactScrollview.viewTreeObserver.addOnScrollChangedListener {
             binding.contactAppbar.translationY = -binding.contactScrollview.scrollY.toFloat()
         }

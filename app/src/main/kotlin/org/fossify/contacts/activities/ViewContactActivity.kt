@@ -195,6 +195,10 @@ class ViewContactActivity : ContactActivity() {
         }
 
         binding.contactScrollview.beVisible()
+        binding.contactWrapper.viewTreeObserver.addOnGlobalLayoutListener {
+            tintHeader(binding.contactToolbar, binding.contactToggleFavorite, binding.contactSendSms,
+                binding.contactStartCall, binding.contactSendEmail)
+        }
         binding.contactScrollview.viewTreeObserver.addOnScrollChangedListener {
             binding.contactAppbar.translationY = -binding.contactScrollview.scrollY.toFloat()
         }
@@ -334,6 +338,7 @@ class ViewContactActivity : ContactActivity() {
                 if (installed != null) packageManager.getApplicationIcon(installed)
                 else binding.contactSendSms.drawable?.constantState?.newDrawable()
             )
+            if (installed == null) icon.setColorFilter(getProperTextColor())
             column.addView(icon, android.widget.LinearLayout.LayoutParams(dp(28), dp(28)))
             val label = android.widget.TextView(this)
             label.text = name
@@ -421,9 +426,9 @@ class ViewContactActivity : ContactActivity() {
     }
 
     private fun tintFromPhoto() {
-        val fallback = android.graphics.Color.rgb(70, 90, 130)
+        val fallback = android.graphics.Color.rgb(70, 130, 220)
         val color = fallback
-        val top = android.graphics.Color.argb(170, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
+        val top = android.graphics.Color.argb(70, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
         binding.contactWrapper.background = android.graphics.drawable.LayerDrawable(
             arrayOf(
                 android.graphics.drawable.ColorDrawable(getProperBackgroundColor()),

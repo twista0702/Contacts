@@ -27,6 +27,7 @@ import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
+import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.getContrastColor
@@ -288,5 +289,19 @@ abstract class ContactActivity : SimpleActivity() {
             putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, defaultRingtoneUri)
             putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentRingtoneUri)
         }
+    }
+
+    protected fun tintHeader(toolbar: androidx.appcompat.widget.Toolbar, vararg icons: android.widget.ImageView) {
+        val color = getProperTextColor()
+        toolbar.navigationIcon?.mutate()?.setTint(color)
+        toolbar.overflowIcon?.mutate()?.setTint(color)
+        for (i in 0 until toolbar.menu.size()) {
+            toolbar.menu.getItem(i).icon?.mutate()?.setTint(color)
+        }
+        icons.forEach { it.setColorFilter(color) }
+
+        // Dark status bar icons on a light theme
+        val light = androidx.core.graphics.ColorUtils.calculateLuminance(getProperBackgroundColor()) > 0.5
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
     }
 }
